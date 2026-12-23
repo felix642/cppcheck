@@ -30,6 +30,9 @@
                 <attribute name="no-fail"><ref name="DATA-BOOL"/></attribute>
               </optional>
               <optional>
+                <attribute name="failure-value"><data type="int"/></attribute>
+              </optional>
+              <optional>
                 <attribute name="init"><ref name="DATA-BOOL"/></attribute>
               </optional>
               <optional>
@@ -77,6 +80,9 @@
             <element name="alloc">
               <optional>
                 <attribute name="no-fail"><ref name="DATA-BOOL"/></attribute>
+              </optional>
+              <optional>
+                <attribute name="failure-value"><data type="int"/></attribute>
               </optional>
               <optional>
                 <attribute name="init"><ref name="DATA-BOOL"/></attribute>

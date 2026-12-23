@@ -1156,6 +1156,34 @@ void * identicalCondition_mmap(int fd, size_t size) // #9940
     return buffer;
 }
 
+int nullPointerOutOfMemory_mmap_unchecked(int fd) {
+    const int* p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, 0);
+    // cppcheck-suppress nullPointerOutOfMemory
+    const int value = *p;
+    // cppcheck-suppress nullPointerOutOfMemory
+    munmap(p, 4096);
+    return value;
+}
+
+int nullPointerOutOfMemory_mmap_nullCheck(int fd) {
+    const int* p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, 0);
+    if (p == NULL) {
+        return 0;
+    }
+    // cppcheck-suppress [nullPointerOutOfMemory, memleak]
+    return *p;
+}
+
+int nullPointerOutOfMemory_mmap(int fd) {
+    const int* p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, 0);
+    if (p == MAP_FAILED) {
+        return 0;
+    }
+    const int value = *p;
+    munmap(p, 4096);
+    return value;
+}
+
 int munmap_no_double_free(int tofd, // #11396
                           int fromfd,
                           size_t len)
@@ -1173,16 +1201,13 @@ int munmap_no_double_free(int tofd, // #11396
         return -1;
     }
 
-    // cppcheck-suppress nullPointerOutOfMemory
     memcpy(tptr,fptr,len);
 
-    // cppcheck-suppress nullPointerOutOfMemory
     if ((rc = munmap(fptr,len)) != 0) {
         // cppcheck-suppress memleak
         return -1;
     }
 
-    // cppcheck-suppress nullPointerOutOfMemory
     if ((rc = munmap(tptr,len)) != 0) {
         return -1;
     }

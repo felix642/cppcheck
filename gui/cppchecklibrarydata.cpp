@@ -268,6 +268,7 @@ static CppcheckLibraryData::MemoryResource loadMemoryResource(QXmlStreamReader &
             CppcheckLibraryData::MemoryResource::Alloc alloc;
             alloc.isRealloc = (elementName == "realloc");
             alloc.noFail = (xmlReader.attributes().value("no-fail").toString() == "true");
+            alloc.failureValue = xmlReader.attributes().value("failure-value").toInt();
             alloc.init = (xmlReader.attributes().value("init").toString() == "true");
             if (xmlReader.attributes().hasAttribute("arg")) {
                 alloc.arg = xmlReader.attributes().value("arg").toInt();
@@ -721,6 +722,9 @@ static void writeMemoryResource(QXmlStreamWriter &xmlWriter, const CppcheckLibra
         xmlWriter.writeAttribute("init", bool_to_string(alloc.init));
         if (alloc.noFail)
             xmlWriter.writeAttribute("no-fail", bool_to_string(alloc.noFail));
+        if (alloc.failureValue != 0) {
+            xmlWriter.writeAttribute("failure-value", QString("%1").arg(alloc.failureValue));
+        }
         if (alloc.arg != -1) {
             xmlWriter.writeAttribute("arg", QString("%1").arg(alloc.arg));
         }

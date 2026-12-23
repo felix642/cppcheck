@@ -287,7 +287,7 @@ void TestCppcheckLibraryData::memoryResourceValid()
     // Do size and content checks against swapped data.
     QCOMPARE(libraryData.memoryresource.size(), 2);
     QCOMPARE(libraryData.memoryresource[0].type, QString("memory"));
-    QCOMPARE(libraryData.memoryresource[0].alloc.size(), 5);
+    QCOMPARE(libraryData.memoryresource[0].alloc.size(), 6);
     QCOMPARE(libraryData.memoryresource[0].dealloc.size(), 1);
     QCOMPARE(libraryData.memoryresource[0].use.size(), 0);
 
@@ -328,8 +328,18 @@ void TestCppcheckLibraryData::memoryResourceValid()
     QCOMPARE(libraryData.memoryresource[0].alloc[4].isRealloc, false);
     QCOMPARE(libraryData.memoryresource[0].alloc[4].init, false);
     QCOMPARE(libraryData.memoryresource[0].alloc[4].noFail, true);
+    QCOMPARE(libraryData.memoryresource[0].alloc[4].failureValue, 0);
     QCOMPARE(libraryData.memoryresource[0].alloc[4].arg, -1);
     QCOMPARE(libraryData.memoryresource[0].alloc[4].reallocArg, -1);
+
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].name, QString("mmap"));
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].bufferSize.isEmpty(), true);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].isRealloc, false);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].init, true);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].noFail, false);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].failureValue, -1);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].arg, -1);
+    QCOMPARE(libraryData.memoryresource[0].alloc[5].reallocArg, -1);
 
     QCOMPARE(libraryData.memoryresource[0].dealloc[0].name, QString("HeapFree"));
     QCOMPARE(libraryData.memoryresource[0].dealloc[0].arg, 3);
@@ -379,6 +389,7 @@ void TestCppcheckLibraryData::memoryResourceValid()
             QCOMPARE(lhs.alloc[num].isRealloc, rhs.alloc[num].isRealloc);
             QCOMPARE(lhs.alloc[num].init, rhs.alloc[num].init);
             QCOMPARE(lhs.alloc[num].noFail, rhs.alloc[num].noFail);
+            QCOMPARE(lhs.alloc[num].failureValue, rhs.alloc[num].failureValue);
             QCOMPARE(lhs.alloc[num].arg, rhs.alloc[num].arg);
             QCOMPARE(lhs.alloc[num].reallocArg, rhs.alloc[num].reallocArg);
         }

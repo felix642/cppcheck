@@ -89,6 +89,7 @@ public:
         int reallocArg{};
         bool initData{};
         bool noFail{};
+        int failureValue{};
     };
 
     /** get allocation info for function */

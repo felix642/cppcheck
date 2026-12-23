@@ -264,6 +264,14 @@ static bool isNullablePointer(const Token* tok)
     return false;
 }
 
+static const ValueFlow::Value* getInvalidPointerValue(const Token* tok)
+{
+    const auto it = std::find_if(tok->values().cbegin(), tok->values().cend(), [](const ValueFlow::Value& value) {
+        return value.isInvalidPointerValue();
+    });
+    return it == tok->values().cend() ? nullptr : &*it;
+}
+
 void CheckNullPointerImpl::nullPointerByDeRefAndCheck()
 {
     const bool printInconclusive = (mSettings.certainty.isEnabled(Certainty::inconclusive));
@@ -278,11 +286,11 @@ void CheckNullPointerImpl::nullPointerByDeRefAndCheck()
                 return false;
 
             if (!isNullablePointer(tok) ||
-                (tok->str() == "." && isNullablePointer(tok->astOperand2()) && tok->astOperand2()->getValue(0))) // avoid duplicate warning
+                (tok->str() == "." && isNullablePointer(tok->astOperand2()) && getInvalidPointerValue(tok->astOperand2()))) // avoid duplicate warning
                 return false;
 
-            // Can pointer be NULL?
-            const ValueFlow::Value *value = tok->getValue(0);
+            // Can pointer be invalid?
+            const ValueFlow::Value *value = getInvalidPointerValue(tok);
             if (!value)
                 return false;
 
@@ -294,7 +302,7 @@ void CheckNullPointerImpl::nullPointerByDeRefAndCheck()
         const Token* const start = (scope->function && scope->function->isConstructor()) ? scope->function->token : scope->bodyStart; // Check initialization list
         std::vector<const Token *> tokens = findTokensSkipDeadAndUnevaluatedCode(mSettings.library, start, scope->bodyEnd, pred);
         for (const Token *tok : tokens) {
-            const ValueFlow::Value *value = tok->getValue(0);
+            const ValueFlow::Value *value = getInvalidPointerValue(tok);
 
             // Pointer dereference.
             bool unknown = false;
@@ -500,7 +508,7 @@ void CheckNullPointerImpl::arithmetic()
             const ValueFlow::Value* numValue = numericOperand ? numericOperand->getValue(0) : nullptr;
             if (numValue && numValue->intvalue == 0) // don't warn for arithmetic with 0
                 continue;
-            const ValueFlow::Value* value = pointerOperand->getValue(0);
+            const ValueFlow::Value* value = getInvalidPointerValue(pointerOperand);
             if (!value)
                 continue;
             if (!mSettings.certainty.isEnabled(Certainty::inconclusive) && value->isInconclusive())

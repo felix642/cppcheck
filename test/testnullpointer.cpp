@@ -179,6 +179,7 @@ private:
         TEST_CASE(nullpointerStdStream);
         TEST_CASE(nullpointerSmartPointer);
         TEST_CASE(nullpointerOutOfMemory);
+        TEST_CASE(nullpointerFailureValue);
         TEST_CASE(nullpointerOutOfResources);
         TEST_CASE(functioncall);
         TEST_CASE(functioncalllibrary); // use Library to parse function call
@@ -4658,6 +4659,86 @@ private:
               "    std::free(q);\n"
               "}\n");
         ASSERT_EQUALS("[test.cpp:3:6]: (warning) If memory allocation fails, then there is a possible null pointer dereference: q [nullPointerOutOfMemory]\n", errout_str());
+
+        check("void f() {\n" // only warn about the arithmetic
+              "    char *p = malloc(10);\n"
+              "    char *q = p + 4;\n"
+              "    *q = 0;\n"
+              "    free(p);\n"
+              "}\n");
+        ASSERT_EQUALS("[test.cpp:3:17]: (error) If memory allocation fails: pointer addition with NULL pointer. [nullPointerArithmeticOutOfMemory]\n", errout_str());
+    }
+
+    void nullpointerFailureValue() { // mmap() returns MAP_FAILED, not null
+        const Settings s = settingsBuilder(settings).library("posix.cfg").build();
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    return *p;\n"
+              "}\n", s);
+        ASSERT_EQUALS("[test.cpp:3:13]: (warning) If memory allocation fails, then there is a possible null pointer dereference: p [nullPointerOutOfMemory]\n", errout_str());
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap64(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    if (!p)\n"
+              "        return 0;\n"
+              "    return *p;\n"
+              "}\n", s);
+        ASSERT_EQUALS("[test.cpp:5:13]: (warning) If memory allocation fails, then there is a possible null pointer dereference: p [nullPointerOutOfMemory]\n", errout_str());
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    if (p == (void*)-1)\n"
+              "        return 0;\n"
+              "    return *p + *(p + 1);\n"
+              "}\n", s);
+        ASSERT_EQUALS("", errout_str());
+
+        check("char f(int fd) {\n" // MAP_FAILED + 1 is not null
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    return *(p + 1);\n"
+              "}\n", s);
+        ASSERT_EQUALS("[test.cpp:3:16]: (error) If memory allocation fails: pointer addition with NULL pointer. [nullPointerArithmeticOutOfMemory]\n", errout_str());
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    p = p + 1;\n"
+              "    p = p + 1;\n"
+              "    return *p;\n"
+              "}\n", s);
+        ASSERT_EQUALS("[test.cpp:3:11]: (error) If memory allocation fails: pointer addition with NULL pointer. [nullPointerArithmeticOutOfMemory]\n", errout_str());
+
+        // the pointed-to type is unsigned
+        check("unsigned char f(int fd) {\n"
+              "    unsigned char *p = (unsigned char*)mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    return *p;\n"
+              "}\n", s);
+        ASSERT_EQUALS("[test.cpp:3:13]: (warning) If memory allocation fails, then there is a possible null pointer dereference: p [nullPointerOutOfMemory]\n", errout_str());
+
+        check("unsigned char f(int fd) {\n"
+              "    unsigned char *p = (unsigned char*)mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    if (p == (unsigned char*)-1)\n"
+              "        return 0;\n"
+              "    return *p;\n"
+              "}\n", s);
+        ASSERT_EQUALS("", errout_str());
+
+        // the failure value is not truncated when pointers are 32-bit
+        const Settings s32 = settingsBuilder(s).platform(Platform::Type::Unix32).build();
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    return *p;\n"
+              "}\n", s32);
+        ASSERT_EQUALS("[test.cpp:3:13]: (warning) If memory allocation fails, then there is a possible null pointer dereference: p [nullPointerOutOfMemory]\n", errout_str());
+
+        check("char f(int fd) {\n"
+              "    char *p = mmap(NULL, 10, PROT_READ, MAP_SHARED, fd, 0);\n"
+              "    if (p == (void*)-1)\n"
+              "        return 0;\n"
+              "    return *p + *(p + 1);\n"
+              "}\n", s32);
+        ASSERT_EQUALS("", errout_str());
     }
 
     void functioncall() {    // #3443 - function calls
@@ -5190,8 +5271,13 @@ private:
 #define ctu(...) ctu_(__FILE__, __LINE__, __VA_ARGS__)
     template<size_t size>
     void ctu_(const char* file, int line, const char (&code)[size]) {
+        ctu_(file, line, code, settings);
+    }
+
+    template<size_t size>
+    void ctu_(const char* file, int line, const char (&code)[size], const Settings& s) {
         // Tokenize..
-        SimpleTokenizer tokenizer(settings, *this);
+        SimpleTokenizer tokenizer(s, *this);
         ASSERT_LOC(tokenizer.tokenize(code), file, line);
 
         const CTU::FileInfo *ctu = CTU::getFileInfo(tokenizer);
@@ -5199,8 +5285,8 @@ private:
         CheckNullPointer check;
         Check& c = getCheck(check);
         std::list<const Check::FileInfo*> fileInfo;
-        fileInfo.push_back(c.getFileInfo(tokenizer, settings, ""));
-        c.analyseWholeProgram(*ctu, fileInfo, settings, *this); // TODO: check result
+        fileInfo.push_back(c.getFileInfo(tokenizer, s, ""));
+        c.analyseWholeProgram(*ctu, fileInfo, s, *this); // TODO: check result
         while (!fileInfo.empty()) {
             delete fileInfo.back();
             fileInfo.pop_back();
@@ -5314,6 +5400,41 @@ private:
                       "[test.cpp:5:14]: note: Assignment 'q=(int*)malloc(4)', assigned value is 0\n"
                       "[test.cpp:6:6]: note: Calling function f, 1st argument is null\n"
                       "[test.cpp:2:6]: note: Dereferencing argument p that is null\n", errout_str());
+
+        // ctu: don't warn about a pointer that is calculated from null
+        ctu("void f(char* p) {\n"
+            "    *p = 0;\n"
+            "}\n"
+            "void g() {\n"
+            "    char* q = (char*)malloc(4);\n"
+            "    f(q + 2);\n"
+            "}\n");
+        ASSERT_EQUALS("", errout_str());
+
+        // ctu: failed allocation does not return null
+        const Settings posixSettings = settingsBuilder(settings).library("posix.cfg").build();
+        ctu("void f(int* p) {\n"
+            "    *p = 0;\n"
+            "}\n"
+            "void g(int fd) {\n"
+            "    int* q = mmap(NULL, 4, PROT_WRITE, MAP_SHARED, fd, 0);\n"
+            "    f(q);\n"
+            "}\n", posixSettings);
+        ASSERT_EQUALS("[test.cpp:2:6]: warning: If memory allocation fails, then there is a possible null pointer dereference: p [ctunullpointerOutOfMemory]\n"
+                      "[test.cpp:5:18]: note: Assuming allocation function fails\n"
+                      "[test.cpp:5:18]: note: Assignment 'q=mmap(NULL,4,PROT_WRITE,MAP_SHARED,fd,0)', assigned value is -1\n"
+                      "[test.cpp:6:6]: note: Calling function f, 1st argument is null\n"
+                      "[test.cpp:2:6]: note: Dereferencing argument p that is null\n", errout_str());
+
+        ctu("void f(int* p) {\n"
+            "    *p = 0;\n"
+            "}\n"
+            "void g(int fd) {\n"
+            "    int* q = mmap(NULL, 4, PROT_WRITE, MAP_SHARED, fd, 0);\n"
+            "    if (q != (void*)-1)\n"
+            "        f(q);\n"
+            "}\n", posixSettings);
+        ASSERT_EQUALS("", errout_str());
 
         // ctu: resource allocation fails
         ctu("void foo(FILE* f) {\n"

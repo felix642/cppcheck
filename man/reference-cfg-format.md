@@ -57,6 +57,16 @@ Functions that reallocate memory can be configured using a `<realloc>` tag. The 
 
 The allocation and deallocation functions are organized in groups. Each group is defined in a `<resource>` or `<memory>` tag and is identified by its `<dealloc>` functions. This means, groups with overlapping `<dealloc>` tags are merged.
 
+An `<alloc>` function is assumed to return a null pointer when it fails. Use the `failure-value` attribute if it returns something else, or `no-fail="true"` if it cannot fail:
+
+    <?xml version="1.0"?>
+    <def>
+      <memory>
+        <alloc failure-value="-1">mmap</alloc>
+        <dealloc>munmap</dealloc>
+      </memory>
+    </def>
+
 ## `<leak-ignore>` and `<use>`
 
 Often the allocated pointer is passed to functions. Example:

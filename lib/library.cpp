@@ -428,6 +428,7 @@ Library::Error Library::load(const tinyxml2::XMLDocument &doc)
                     temp.groupId = allocationId;
 
                     temp.noFail = memorynode->BoolAttribute("no-fail", false);
+                    temp.failureValue = memorynode->IntAttribute("failure-value", 0);
                     temp.initData = memorynode->BoolAttribute("init", true);
                     temp.arg = memorynode->IntAttribute("arg", -1);
 

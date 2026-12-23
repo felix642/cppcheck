@@ -406,6 +406,13 @@ void ValueFlow::combineValueProperties(const ValueFlow::Value &value1, const Val
         result.valueType = value2.valueType;
         result.container = value2.container;
     }
+    for (const ValueFlow::Value* value : {&value1, &value2}) {
+        if (value->failureValue != 0) {
+            result.unknownFunctionReturn = value->unknownFunctionReturn;
+            result.failureValue = value->failureValue;
+            break;
+        }
+    }
     result.condition = value1.condition ? value1.condition : value2.condition;
     result.varId = (value1.varId != 0) ? value1.varId : value2.varId;
     result.varvalue = (result.varId == value1.varId) ? value1.varvalue : value2.varvalue;
@@ -4135,6 +4142,9 @@ static std::list<ValueFlow::Value> truncateValues(std::list<ValueFlow::Value> va
         // Don't truncate impossible values since those can be outside of the valid range
         if (value.isImpossible())
             continue;
+
+        if (dst->pointer > 0 && value.failureValue != 0 && value.isInvalidPointerValue())
+            continue;
         if (value.isFloatValue()) {
             value.intvalue = static_cast<MathLib::bigint>(value.floatValue);
             value.valueType = ValueFlow::Value::ValueType::INT;
@@ -7284,7 +7294,8 @@ static void valueFlowUnknownFunctionReturn(TokenList& tokenlist, const Settings&
                 // Allocation function that cannot fail
             } else if (settings.library.returnValueType(tok->astOperand1()).find('*') != std::string::npos) {
                 // Allocation function that returns a pointer
-                ValueFlow::Value value(0);
+                ValueFlow::Value value(f->failureValue);
+                value.failureValue = f->failureValue;
                 value.setPossible();
                 value.errorPath.emplace_back(tok, "Assuming allocation function fails");
                 if (Library::ismemory(f->groupId))

@@ -401,6 +401,10 @@ namespace ValueFlow
         /** int value before implicit truncation */
         MathLib::bigint wideintvalue{};
 
+        /** For unknown function returns - the value that the function returns
+         * on failure */
+        MathLib::bigint failureValue{};
+
         std::vector<std::string> subexpressions;
 
         // Set to where a lifetime is captured by value
@@ -447,6 +451,12 @@ namespace ValueFlow
         void changeKnownToPossible() {
             if (isKnown())
                 valueKind = ValueKind::Possible;
+        }
+
+        bool isInvalidPointerValue() const {
+            if (!isIntValue() || isImpossible())
+                return false;
+            return intvalue == (unknownFunctionReturn == UnknownFunctionReturn::no ? 0 : failureValue);
         }
 
         bool errorSeverity() const {

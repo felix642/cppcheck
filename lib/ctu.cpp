@@ -337,7 +337,7 @@ const CTU::FileInfo *CTU::getFileInfo(const Tokenizer &tokenizer)
                 if (!argtok)
                     continue;
                 for (const ValueFlow::Value &value : argtok->values()) {
-                    if ((!value.isIntValue() || value.intvalue != 0 || value.isInconclusive()) && !value.isBufferSizeValue())
+                    if ((!value.isInvalidPointerValue() || value.isInconclusive()) && !value.isBufferSizeValue())
                         continue;
                     // Skip impossible values since they cannot be represented
                     if (value.isImpossible())
@@ -538,7 +538,9 @@ static bool findPath(const std::string &callId,
                 continue;
             switch (invalidValue) {
             case CTU::FileInfo::InvalidValueType::null:
-                if (functionCall->callValueType != ValueFlow::Value::ValueType::INT || functionCall->callArgValue.value != 0)
+                if (functionCall->callValueType != ValueFlow::Value::ValueType::INT ||
+                    (functionCall->callArgValue.value != 0 &&
+                     functionCall->callArgValue.unknownFunctionReturn == ValueFlow::Value::UnknownFunctionReturn::no))
                     continue;
                 break;
             case CTU::FileInfo::InvalidValueType::uninit:
